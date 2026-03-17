@@ -1,10 +1,9 @@
 // Kevin AI Assistant - Popup Script
 
 const API_CONFIG = {
-  // 可以配置自己的 AI API
   endpoint: 'https://api.minimax.chat/v1/text/chatcompletion_pro',
   model: 'abab6.5s-chat',
-  apiKey: '' // 用户需要配置自己的 API Key
+  apiKey: '' 
 };
 
 const prompts = {
@@ -14,33 +13,55 @@ const prompts = {
   improve: '请优化以下内容的表达，使其更专业、流畅：\n\n'
 };
 
-let outputArea = document.getElementById('outputText');
-let loading = document.getElementById('loading');
-let inputText = document.getElementById('inputText');
+// Chat history
+let chatHistory = [];
 
-// 从存储中加载 API Key
+// DOM Elements
+let toolOutputArea = document.getElementById('outputText');
+let toolLoading = document.getElementById('loading');
+let toolInputText = document.getElementById('inputText');
+let chatMessages = document.getElementById('chatMessages');
+let chatInput = document.getElementById('chatInput');
+let chatLoading = document.getElementById('chatLoading');
+let emptyChat = document.getElementById('emptyChat');
+
+// Load API Key
 chrome.storage.sync.get(['aiApiKey'], function(result) {
   if (result.aiApiKey) {
     API_CONFIG.apiKey = result.aiApiKey;
   }
 });
 
+// Mode Switch
+function switchMode(mode) {
+  document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+  
+  if (mode === 'tool') {
+    document.querySelector('.mode-btn:first-child').classList.add('active');
+    document.getElementById('toolMode').classList.add('active');
+  } else {
+    document.querySelector('.mode-btn:last-child').classList.add('active');
+    document.getElementById('chatMode').classList.add('active');
+  }
+}
+
+// Tool Mode Functions
 async function processText(action) {
-  const text = inputText.value.trim();
+  const text = toolInputText.value.trim();
   
   if (!text) {
-    outputArea.textContent = '请先输入需要处理的文本';
+    toolOutputArea.textContent = '请先输入需要处理的文本';
     return;
   }
   
   if (!API_CONFIG.apiKey) {
-    outputArea.textContent = '请先配置 API Key（点击插件图标 > 设置）';
+    toolOutputArea.textContent = '请先配置 API Key（在 popup.js 中设置）';
     return;
   }
   
-  // 显示加载状态
-  loading.classList.add('active');
-  outputArea.textContent = '';
+  toolLoading.classList.add('active');
+  toolOutputArea.textContent = '';
   
   try {
     const prompt = prompts[action] + text;
@@ -63,29 +84,93 @@ async function processText(action) {
     const data = await response.json();
     
     if (data.choices && data.choices[0]) {
-      outputArea.textContent = data.choices[0].message.content;
+      toolOutputArea.textContent = data.choices[0].message.content;
     } else if (data.error) {
-      outputArea.textContent = '错误: ' + data.error.message;
+      toolOutputArea.textContent = '错误: ' + data.error.message;
     } else {
-      outputArea.textContent = '处理完成';
+      toolOutputArea.textContent = '处理完成';
     }
   } catch (error) {
-    outputArea.textContent = '网络错误: ' + error.message;
+    toolOutputArea.textContent = '网络错误: ' + error.message;
   } finally {
-    loading.classList.remove('active');
+    toolLoading.classList.remove('active');
   }
 }
 
-// 快捷键处理
-document.addEventListener('keydown', function(e) {
-  if (e.ctrlKey || e.metaKey) {
-    switch(e.key) {
-      case 'Enter':
-        processText('summarize');
-        break;
-    }
+// Chat Mode Functions
+function handleChatKeydown(event) {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
   }
-});
+}
 
-// 页面加载完成后聚焦输入框
-inputText.focus();
+function sendQuickPrompt(prompt) {
+  chatInput.value = prompt;
+  sendMessage();
+}
+
+async function sendMessage() {
+  const message = chatInput.value.trim();
+  if (!message) return;
+  
+  if (!API_CONFIG.apiKey) {
+    addMessage('error', '请先配置 API Key（在 popup.js 中设置）');
+    return;
+  }
+  
+  // Add user message
+  addMessage('user', message);
+  chatInput.value = '';
+  
+  // Show loading
+  chatLoading.classList.add('active');
+  emptyChat.style.display = 'none';
+  
+  // Add to history
+  chatHistory.push({ role: 'user', content: message });
+  
+  try {
+    const response = await fetch(API_CONFIG.endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${API_CONFIG.apiKey}`
+      },
+      body: JSON.stringify({
+        model: API_CONFIG.model,
+        messages: chatHistory,
+        temperature: 0.7,
+        max_tokens: 2000
+      })
+    });
+    
+    const data = await response.json();
+    
+    chatLoading.classList.remove('active');
+    
+    if (data.choices && data.choices[0]) {
+      const aiMessage = data.choices[0].message.content;
+      addMessage('ai', aiMessage);
+      chatHistory.push({ role: 'assistant', content: aiMessage });
+    } else if (data.error) {
+      addMessage('error', '错误: ' + data.error.message);
+    } else {
+      addMessage('error', '抱歉，发生了未知错误');
+    }
+  } catch (error) {
+    chatLoading.classList.remove('active');
+    addMessage('error', '网络错误: ' + error.message);
+  }
+}
+
+function addMessage(type, content) {
+  const messageDiv = document.createElement('div');
+  messageDiv.className = `message ${type}`;
+  messageDiv.textContent = content;
+  chatMessages.appendChild(messageDiv);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+// Initialize
+toolInputText.focus();
