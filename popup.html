@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kevin AI Assistant</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      width: 360px;
+      min-height: 400px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a0a;
+      color: #fff;
+      padding: 16px;
+    }
+    
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #333;
+    }
+    
+    .logo {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+    
+    .title {
+      font-size: 16px;
+      font-weight: 600;
+      color: #fff;
+    }
+    
+    .subtitle {
+      font-size: 12px;
+      color: #888;
+    }
+    
+    .section {
+      margin-bottom: 16px;
+    }
+    
+    .section-title {
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    
+    .input-area {
+      width: 100%;
+      height: 80px;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 12px;
+      color: #fff;
+      font-size: 14px;
+      resize: none;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    
+    .input-area:focus {
+      border-color: #667eea;
+    }
+    
+    .input-area::placeholder {
+      color: #666;
+    }
+    
+    .buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: #fff;
+    }
+    
+    .btn-primary:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+    
+    .btn-secondary {
+      background: #2a2a2a;
+      color: #fff;
+      border: 1px solid #333;
+    }
+    
+    .btn-secondary:hover {
+      background: #333;
+    }
+    
+    .output-area {
+      width: 100%;
+      min-height: 100px;
+      background: #1a1a1a;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 12px;
+      color: #ddd;
+      font-size: 13px;
+      line-height: 1.6;
+      margin-top: 12px;
+    }
+    
+    .output-area:empty::before {
+      content: 'AI 输出结果...';
+      color: #666;
+    }
+    
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #666;
+      margin-top: 8px;
+    }
+    
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #22c55e;
+    }
+    
+    .loading {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      color: #667eea;
+      font-size: 13px;
+    }
+    
+    .loading.active {
+      display: flex;
+    }
+    
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid #333;
+      border-top-color: #667eea;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    .features {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    
+    .feature-tag {
+      padding: 4px 10px;
+      background: #2a2a2a;
+      border-radius: 12px;
+      font-size: 11px;
+      color: #888;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">⚡</div>
+    <div>
+      <div class="title">Kevin AI</div>
+      <div class="subtitle">AI 助手 · 提高效率</div>
+    </div>
+  </div>
+  
+  <div class="section">
+    <div class="section-title">输入文本</div>
+    <textarea class="input-area" id="inputText" placeholder="输入需要处理的文本..."></textarea>
+    
+    <div class="buttons">
+      <button class="btn btn-primary" onclick="processText('summarize')">📝 总结</button>
+      <button class="btn btn-secondary" onclick="processText('rewrite')">✏️ 改写</button>
+      <button class="btn btn-secondary" onclick="processText('translate')">🌐 翻译</button>
+      <button class="btn btn-secondary" onclick="processText('improve')">✨ 优化</button>
+    </div>
+  </div>
+  
+  <div class="section">
+    <div class="section-title">输出结果</div>
+    <div class="output-area" id="outputText"></div>
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+      <span>AI 正在处理中...</span>
+    </div>
+  </div>
+  
+  <div class="features">
+    <span class="feature-tag">✓ 文本总结</span>
+    <span class="feature-tag">✓ 智能改写</span>
+    <span class="feature-tag">✓ 多语言翻译</span>
+    <span class="feature-tag">✓ 内容优化</span>
+  </div>
+  
+  <div class="status">
+    <div class="status-dot"></div>
+    <span>Ready · 就绪</span>
+  </div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>
